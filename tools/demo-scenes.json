@@ -1,0 +1,10 @@
+[
+  {
+    "drawing": "apple",
+    "reply": "{\"label\":\"apple\",\"sure\":true,\"recap\":\"Nib tried to wear the apple, then ate it\",\"steps\":[{\"who\":\"nib\",\"act\":\"feel\",\"mood\":\"curious\"},{\"who\":\"nib\",\"act\":\"run\",\"to\":\"it\"},{\"who\":\"nib\",\"act\":\"wear\"},{\"who\":\"nib\",\"act\":\"say\",\"text\":\"Ooh, a very fancy hat!\"},{\"who\":\"nib\",\"act\":\"eat\",\"then\":\"yum\"},{\"who\":\"nib\",\"act\":\"feel\",\"mood\":\"happy\"}]}"
+  },
+  {
+    "drawing": "cloud",
+    "reply": "{\"label\":\"cloud\",\"sure\":true,\"recap\":\"Cloud rained on Nib, then carried him off\",\"steps\":[{\"who\":\"nib\",\"act\":\"look\",\"at\":\"up\"},{\"who\":\"nib\",\"act\":\"feel\",\"mood\":\"curious\"},{\"who\":\"it\",\"act\":\"fall\",\"on\":\"nib\"},{\"who\":\"nib\",\"act\":\"say\",\"text\":\"Free hat! Fluffy one!\"},{\"who\":\"nib\",\"act\":\"wear\"},{\"who\":\"it\",\"act\":\"emit\",\"what\":\"rain\",\"sec\":2},{\"who\":\"nib\",\"act\":\"feel\",\"mood\":\"grumpy\"},{\"who\":\"it\",\"act\":\"float\"},{\"who\":\"nib\",\"act\":\"say\",\"text\":\"Hey, my hat!\"}]}"
+  }
+]

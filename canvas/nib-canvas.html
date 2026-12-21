@@ -39,10 +39,11 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-ui);
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #ask { position: absolute; left: 50%; top: calc(var(--bar-h, 56px) + 12px); transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100% - 24px)); display: none; flex-direction: column; gap: 10px; background: var(--paper-light); border: 2px solid var(--ink); border-radius: 14px; padding: 12px 16px 14px; box-shadow: 0 4px 0 rgba(35, 42, 110, .12); }
 #ask p { margin: 0; }
-button.ink { font: 400 18px/1 var(--font-hand); color: var(--ink); background: var(--paper-light); border: 2px solid var(--ink); border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px; padding: 6px 12px 7px; cursor: pointer; }
-button.ink:hover { background: #eceefa; }
+button.ink, a.ink { font: 400 18px/1 var(--font-hand); color: var(--ink); background: var(--paper-light); border: 2px solid var(--ink); border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px; padding: 6px 12px 7px; cursor: pointer; }
+button.ink:hover, a.ink:hover { background: #eceefa; }
+a.ink { display: inline-block; text-decoration: none; }
 button.ink[aria-pressed="false"] { color: var(--ink-soft); border-style: dashed; }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 
 #hint { position: absolute; left: 0; right: 0; bottom: 38px; margin: 0; padding: 0 16px; text-align: center; font: 400 22px/1.2 var(--font-hand); color: var(--ink-soft); pointer-events: none; transition: opacity .6s; }
 #hint.gone { opacity: 0; }
@@ -83,7 +84,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; backgroun
 @media (max-width: 620px) {
   .brand .tag { display: none; }
   .brand b { font-size: 28px; }
-  button.ink { font-size: 16px; padding: 5px 9px 6px; }
+  button.ink, a.ink { font-size: 16px; padding: 5px 9px 6px; }
   #bar { padding: 6px 8px 4px 12px; }
   #hint { font-size: 19px; }
 }
@@ -113,6 +114,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; backgroun
       <button type="button" class="ink" id="btnVoice" aria-pressed="false" title="Nib and his drawings say their lines out loud">Voice off</button>
       <button type="button" class="ink" id="btnPeek" aria-expanded="false">Behind the scenes</button>
       <button type="button" class="ink" id="btnBrain" aria-expanded="false">Nib's helper</button>
+      <a class="ink" id="lnkFilm" href="https://toontalk.github.io/nib/demo.html" target="_blank" rel="noopener" title="A 30-second film of Nib. It opens in a new tab.">Film</a>
     </span>
   </div>
 

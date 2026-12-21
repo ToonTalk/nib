@@ -6,6 +6,10 @@ it or run away.
 
 **Try it:** https://toontalk.github.io/nib/
 
+**Watch:** a 30-second film, https://toontalk.github.io/nib/demo.html
+
+[![A film strip of ten frames: Nib walks onto the page, an apple is drawn, he wears it as a hat and eats it, a cloud is drawn, it falls on him, he wears it as a hat, it rains on him and floats away](nib-filmstrip.png)](https://toontalk.github.io/nib/demo.html)
+
 ## How it works
 
 Nib cannot see. A little after you lift the pen, your strokes become one thing on the page,
@@ -44,6 +48,13 @@ Two other editions need no key:
 - `canvas/nib-canvas.html`: the Gemini Canvas edition, to paste into a Canvas's code view.
   `node tools/build-canvas.mjs` builds it from `index.html` (the pieces it swaps in are in
   `tools/canvas-parts.js`).
+- `demo.html`: the film's page. The film (`demo.mp4`), its captions (`demo.vtt`) and its still
+  picture (`demo-poster.jpg`) are made by `node tools/make-demo-video.mjs`, which films the
+  real page in a Chrome nobody sees. Its first lines say what in the film is real and what is
+  not. The scenes Claude wrote for the film's two drawings are in `tools/demo-scenes.json`.
+  Making the narration needs an OpenAI API key.
+- `nib-filmstrip.png`: ten frames of the film as a strip, made by
+  `python tools/make-filmstrip.py`.
 - `tests/stress.js`: load it in the page's console, then `await NibStress.all()` plays
   several hundred one-step scenes and reports anything that throws or leaves Nib stuck.
 - `tests/pretend-claude.html` and `tests/pretend-canvas.html`: the page inside a stand-in
