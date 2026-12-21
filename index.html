@@ -2,6 +2,324 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- error-reports: begin. Consent-first error reports, on toontalk.github.io only; every other build strips this block, up to its end line. -->
+<script>
+/* ERROR REPORTS, ASKED FOR FIRST (Ken, 21 December 2026; the design of Tiny Mind, Embedding Explorer, ToonTalk 3D,
+   Ani and tt-wasm). When Nib runs into an error nobody expected (one the page doesn't catch), a small notice asks
+   whether to send Ken a report. Nothing is sent unless the visitor presses Send: Sentry's script is not even fetched
+   before then. A report has the error, where in the code it happened, Nib's name and version, the page's address
+   and the browser. Never what was typed, drawn or kept in the browser, never a key; no replay, no breadcrumbs, no IP
+   address. Not asked about, since they are not bugs: the visitor cancelling, an AI that isn't on this computer or is
+   still downloading, a wrong key, a rate limit, the network being away, the browser's own noise, an extension's error.
+   It asks at most once about each kind of error in a visit. On only on toontalk.github.io in the top window: the
+   claude.ai artifact and Gemini Canvas builds leave this block out. Checks: node tests/error-reports.mjs.
+   window.__reportOn and window.__sentryStub are its seams; window.__report lets a check look in. */
+(() => {
+  'use strict';
+  // ---- WHAT DIFFERS FROM APP TO APP: its name, version, project, words, and the failures it expects
+  const APP = 'nib';                             // the app's name in Sentry's tags
+  const NAME = 'Nib';                            // its name in the notice
+  // Nib has no version constant: the page's date, which GitHub Pages sends as Last-Modified (read when asked)
+  const version = () => { const d = new Date(document.lastModified); return isNaN(d) ? '' : 'page of ' + d.toISOString().slice(0, 10); };
+  const SENTRY_DSN = '';                         // Ken's nib project in Sentry (public; it only accepts reports)
+  const SENTRY_SDK = { src: 'https://browser.sentry-cdn.com/10.50.0/bundle.min.js',
+                       integrity: 'sha384-9cVKNfUSoIRWDL3QQHe0fgJboGyb51IyiAv8x+KeuylA5GArkSaqyGFFm14hqajd' };
+  const REPORT_KEY = 'nib.report';               // "never", once "Don't ask again" is pressed
+  const T = {
+    one: 'Oops! ' + NAME + ' ran into a problem.',
+    many: 'Oops! ' + NAME + ' ran into {n} problems.',
+    ask: 'Send Ken, who made ' + NAME + ', a short report so he can fix it? It says only what went wrong, where in '
+      + NAME + '\u2019s code, its version and the name of your browser. Never your drawings, Nib\u2019s scenes or any key.',
+    what: 'See exactly what would be sent',
+    note: 'It goes to Ken\u2019s error reports (Sentry) only if you press Send.',
+    send: 'Send', no: 'No thanks', never: 'Don\u2019t ask again',
+    sending: 'Sending\u2026', sent: 'Sent. Thank you!', fail: 'It couldn\u2019t be sent just now. That\u2019s OK.',
+    label: 'Report a problem to Ken',
+    againWhy: 'You chose not to be asked about problem reports. ', again: 'Ask me again',
+    againDone: 'You will be asked again if ' + NAME + ' runs into a problem.',
+  };
+  // this app's own failures that are not bugs (beyond the common ones below), tested on "Name: message"
+  // Nib's: all shown in its banner, and Nib then guesses from the shape: a helper too slow, out of reach, refusing
+  // the key, busy, missing the model, or answering with no scene (fail() and httpFail()), and the plain objects that
+  // withTimeout and turnOnHere reject with ({code: "timeout"}, {code: "odd"}). Nib's CANCEL, {cancelled: true}, is
+  // in the common list ("cancelled"); a refused or silent voice and a refused pointer capture are caught where they happen.
+  const EXPECTED_HERE = /Nib (guessed|is guessing)|in Nib's helper|Try again in a (minute|moment)|answered with an error \(\d+\)|signed out of Claude|^Error: \{"code":"[a-z_]+"\}$/;
+  // what this app holds that is the learner's but is not in a box or in storage (a conversation, a drawing's words):
+  // strings, each removed from a report wherever it appears
+  // Nib's: each drawing's name and picture (NibDebug.things), every line said in a bubble (NibDebug.said, "who: line"),
+  // and the last scene in Behind the scenes: its name, its steps, the lines in them and the helper's exact answer
+  // (its label, recap and lines; not its act names, which are also the names of Nib's own functions in a stack)
+  const extraSecrets = () => {
+    const out = [], D = window.NibDebug;
+    try { for (const t of D.things) out.push(t.label, t.pic); } catch (e) {}
+    try { for (const l of D.said) out.push(l, l.slice(l.indexOf(': ') + 2)); } catch (e) {}
+    const peek = document.getElementById('peekBody');
+    if (peek) {
+      peek.querySelectorAll('b, li, pre').forEach((n) => out.push(n.textContent));
+      for (const q of peek.textContent.match(/\u201c[^\u201d]*\u201d/g) || []) out.push(q.slice(1, -1));
+      for (const m of peek.textContent.matchAll(/"(?:label|recap|text|words|line)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) out.push(m[1]);
+    }
+    return out.filter((v) => typeof v === 'string' && !/^\s*nib\s*$/i.test(v));   // "nib" is the app's own name
+  };
+  // where the "Ask me again" line goes after "Don't ask again" (an element that stays on the page), or null
+  // Nib's: at the end of Nib's helper, the panel of settings (fillBrain sets its values and never rebuilds it; #hereNote is
+  // rewritten, so not in there)
+  const againHost = () => document.getElementById('brainPanel');
+
+  // ---- THE SAME IN EVERY APP
+  const SITE = 'toontalk.github.io';
+  const report = { sdk: null, consent: new Set(), held: [], asked: new Set(), open: false, sent: 0 };
+  const on = () => !!(window.__reportOn || (SENTRY_DSN && location.hostname === SITE && window.top === window));
+  const never = () => { try { return localStorage.getItem(REPORT_KEY) === 'never'; } catch (e) { return false; } };
+  // NOT BUGS, so never asked about
+  const EXPECTED = [
+    /^(AbortError|TimeoutError|NotAllowedError)\b/,                         // cancelled, too slow, permission refused
+    /\babort(ed|ing)?\b|\bcancell?ed\b|\bstopped by the user\b/i,
+    /\b(401|403|429)\b|unauthori[sz]ed|forbidden|rate.?limit|too many requests|quota|overloaded|\bAPI key\b|invalid.{0,12}\bkey\b/i,
+    /Failed to fetch|Load failed|NetworkError|network ?error|ERR_INTERNET_DISCONNECTED|ERR_NETWORK|ERR_CONNECTION/i,
+    /\b(model|Nano|LanguageModel|Prompt API|Writer|Summarizer)\b.{0,60}\b(unavailable|not available|downloading|downloadable|after-?download|not ready)\b/i,
+    /ResizeObserver loop|^(Error: )?Script error\.?$/,
+  ];
+  const FROM_EXTENSION = /\b(chrome|moz|safari(-web)?|ms-browser)-extension:\/\//;
+  // an Error from another frame is not an instanceof this window's Error: go by its shape
+  function asError(err) {
+    if (err && typeof err === 'object' && typeof err.message === 'string') return err;
+    let text;
+    try { text = typeof err === 'string' ? err : JSON.stringify(err); } catch (e) { text = String(err); }
+    const e = new Error(String(text).slice(0, 300));
+    e.__noStack = true;   // made here, so its stack is this file's, not the fault's
+    return e;
+  }
+  const headOf = (e) => (e.name || 'Error') + ': ' + (e.message || '');
+  // a kind of error: its name and message, numbers aside ("at position 12" and "at position 40" are one kind)
+  const kindOf = (e) => headOf(e).replace(/\d+/g, '#').slice(0, 200);
+  // keep an error, and ask about it
+  function keep(err, file) {
+    try {
+      if (!on() || never() || err == null) return;
+      const e = asError(err);
+      const head = headOf(e);
+      if (EXPECTED.some((re) => re.test(head)) || EXPECTED_HERE.test(head)) return;
+      if (FROM_EXTENSION.test(String(e.stack || '') + ' ' + (file || ''))) return;   // somebody else's script
+      const kind = kindOf(e);
+      // at most once a visit for each kind of error, and at most ten in all
+      if (report.asked.has(kind) || report.asked.size >= 10) return;
+      report.asked.add(kind);
+      report.held.push(e);
+      askAbout();
+    } catch (e2) {}
+  }
+  window.addEventListener('error', (ev) => keep(ev.error || ev.message, ev.filename));
+  window.addEventListener('unhandledrejection', (ev) => keep(ev.reason));
+
+  // WHAT MUST NEVER LEAVE: every value this browser keeps for the page (and every string inside one kept as JSON:
+  // keys, settings, work), whatever is typed in any box, the app's own list (extraSecrets); longest first
+  function secrets() {
+    const out = new Set();
+    const add = (v, least) => { if (typeof v === 'string' && v.trim().length >= least) out.add(v.trim()); };
+    const leaves = (x) => { if (typeof x === 'string') add(x, 4); else if (x && typeof x === 'object') Object.values(x).forEach(leaves); };
+    for (const store of ['localStorage', 'sessionStorage']) {
+      try {
+        const s = window[store];
+        for (let k = 0; k < s.length; k++) {
+          const v = s.getItem(s.key(k));
+          add(v, 12);
+          try { leaves(JSON.parse(v)); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+    try { extraSecrets().forEach((v) => add(v, 3)); } catch (e) {}
+    try {
+      document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=password], input[type=search], input[type=url], input[type=email]')
+        .forEach((i) => add(i.value, 3));
+      document.querySelectorAll('[contenteditable]:not([contenteditable=false])').forEach((n) => add(n.textContent, 3));
+    } catch (e) {}
+    return [...out].sort((a, b) => b.length - a.length);
+  }
+  // and anything shaped like a key, wherever it came from
+  const KEY_SHAPES = /\b(sk-ant-[A-Za-z0-9_-]{12,}|sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|hf_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,})/g;
+  const KEY_PARAMS = /([?&](?:key|api_key|apikey|token|access_token)=)[^&#\s"'`]+/gi;
+  const reEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function scrubText(t, hide) {
+    // a long secret goes wherever it appears; a short one (a name, a word) only as a whole word, so "cat" doesn't
+    // eat "concat" in a line of the stack
+    for (const h of hide) {
+      t = h.length >= 12 ? t.split(h).join('[removed]')
+        : t.replace(new RegExp('(?<![\\p{L}\\p{N}_])' + reEscape(h) + '(?![\\p{L}\\p{N}_])', 'gu'), '[removed]');
+    }
+    // JSON.parse quotes what it was given ('Unexpected token, "the cat sat"... is not valid JSON'): that text is not code
+    if (/JSON/.test(t)) t = t.replace(/"[^"\n]*"(\.\.\.)?/g, '"[text removed]"');
+    // and a long quotation in a message is somebody's words, not code
+    t = t.replace(/"[^"\n]{40,}"|'[^'\n]{40,}'|`[^`\n]{40,}`|\u201c[^\u201d\n]{40,}\u201d|\u2018[^\u2019\n]{40,}\u2019/g, (q) => q[0] + '[text removed]' + q[q.length - 1]);
+    t = t.replace(KEY_SHAPES, '[removed]').replace(KEY_PARAMS, '$1[removed]');
+    return t.length > 600 ? t.slice(0, 600) + '\u2026' : t;
+  }
+  function scrubOut(x, hide) {
+    if (typeof x === 'string') return scrubText(x, hide);
+    if (Array.isArray(x)) return x.map((y) => scrubOut(y, hide));
+    if (x && typeof x === 'object') { for (const k of Object.keys(x)) x[k] = scrubOut(x[k], hide); return x; }
+    return x;
+  }
+  // the lines of a stack that are places in code (Chrome's "    at f (url:1:2)", Firefox's and Safari's "f@url:1:2")
+  const placesOf = (e) => String(e.stack || '').split('\n').map((l) => l.trim())
+    .filter((l) => /^at\s|@\S*:\d+(:\d+)?$|^\S+:\d+:\d+$/.test(l)).slice(0, 8);
+  // what a report of an error has in it, as it will be sent (and shown before it is)
+  function reportOf(e) {
+    const r = { error: headOf(e) };
+    if (!e.__noStack) r.where = placesOf(e);
+    r.app = NAME + ' ' + version();
+    r.page = location.origin + location.pathname;
+    r.browser = navigator.userAgent;
+    return scrubOut(r, secrets());
+  }
+  // Sentry's beforeSend: only what the visitor sent (its consent noted when they pressed Send), with no user, no
+  // breadcrumbs, the page's address without its query or fragment, and no kept value in the error or its stack.
+  // Anything else is dropped.
+  function scrubbed(event) {
+    const ok = event && event.tags && event.tags.kind === 'error-sent-by-visitor' && event.extra && report.consent.delete(event.extra.consent);
+    if (!ok) return null;
+    delete event.user;
+    delete event.breadcrumbs;
+    delete event.extra;
+    event.request = { url: location.origin + location.pathname, headers: { 'User-Agent': navigator.userAgent } };
+    const hide = secrets();
+    for (const k of ['exception', 'message', 'logentry']) if (event[k]) event[k] = scrubOut(event[k], hide);
+    return event;
+  }
+  function sentry() {
+    if (window.__sentryStub) return Promise.resolve(window.__sentryStub);   // a check's stand-in
+    if (report.sdk) return report.sdk;
+    report.sdk = new Promise((resolve) => {
+      const sc = document.createElement('script');
+      Object.assign(sc, { src: SENTRY_SDK.src, integrity: SENTRY_SDK.integrity, crossOrigin: 'anonymous' });
+      sc.onload = () => {
+        const S = window.Sentry;
+        try {
+          S.init({
+            dsn: SENTRY_DSN, sendDefaultPii: false, defaultIntegrations: false, sendClientReports: false, maxBreadcrumbs: 0,
+            integrations: [S.linkedErrorsIntegration()],   // no handlers of its own: only what the visitor sends goes
+            beforeBreadcrumb: () => null,
+            beforeSend: scrubbed,
+            initialScope: { tags: { app: APP } },
+          });
+          resolve(S);
+        } catch (e) { resolve(null); }
+      };
+      sc.onerror = () => resolve(null);
+      document.head.appendChild(sc);
+    });
+    return report.sdk;
+  }
+  // THE NOTICE: small, out of the way, gone once answered. Built from text nodes, never markup, since an error's message
+  // is not to be trusted as HTML. Nothing in it takes the keyboard's focus, so a learner typing can't send by accident.
+  function askAbout() {
+    if (!report.held.length || never()) return;
+    let box = document.getElementById('reportAsk');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'reportAsk';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-label', T.label);
+      box.style.cssText = 'position:fixed;left:12px;bottom:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;'
+        + 'z-index:2147483000;display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;border-radius:14px;'
+        + 'background:var(--paper-light);color:var(--ink);border:2px solid var(--ink);'
+        + 'box-shadow:0 4px 0 rgba(35,42,110,.12),0 8px 24px rgba(35,42,110,.2);font:400 14px/1.4 var(--font-ui);text-align:left';
+      (document.body || document.documentElement).appendChild(box);
+    }
+    const n = report.held.length;
+    box.textContent = '';
+    const p = document.createElement('div');
+    p.style.fontWeight = '600';
+    p.textContent = n > 1 ? T.many.replace('{n}', n) : T.one;
+    const q = document.createElement('div');
+    q.textContent = T.ask;
+    const det = document.createElement('details');
+    const sum = document.createElement('summary');
+    sum.textContent = T.what;
+    sum.style.cursor = 'pointer';
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:11px;margin:6px 0 0';
+    pre.textContent = JSON.stringify(report.held.map(reportOf), null, 2);
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:12px;opacity:.75;margin-top:4px';
+    note.textContent = T.note;
+    det.append(sum, pre, note);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+    const btn = (label, what) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.dataset.report = what;
+      b.style.cssText = what === 'send'
+        ? 'font:400 18px/1 var(--font-hand);color:var(--ink);background:var(--paper-light);border:2px solid var(--ink);'
+          + 'border-radius:255px 18px 225px 18px/18px 225px 18px 255px;padding:6px 14px 7px;cursor:pointer'
+        : 'font:400 15px/1 var(--font-ui);color:var(--ink);background:none;border:2px solid transparent;border-radius:10px;'
+          + 'padding:6px 8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px';
+      b.onclick = () => answer(what);
+      return b;
+    };
+    row.append(btn(T.send, 'send'), btn(T.no, 'no'), btn(T.never, 'never'));
+    box.append(p, q, det, row);
+    box.style.display = 'flex';
+    report.open = true;
+  }
+  // the way back after "Don't ask again": a line in a place that stays on the page, shown only then
+  function againLine() {
+    try {
+      let line = document.getElementById('reportAgain');
+      const show = on() && never();
+      if (show && !line) {
+        const host = againHost();
+        if (!host) return;
+        line = document.createElement('p');
+        line.id = 'reportAgain';
+        line.style.cssText = 'font-size:12px;opacity:.8';
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = T.again;
+        b.style.cssText = 'font:inherit;cursor:pointer;background:none;border:0;padding:0;text-decoration:underline;color:inherit';
+        b.onclick = () => { try { localStorage.removeItem(REPORT_KEY); } catch (e) {} line.textContent = T.againDone; };
+        line.append(T.againWhy, b);
+        host.appendChild(line);
+      } else if (line && !show && line.querySelector('button')) line.remove();
+    } catch (e) {}
+  }
+  async function answer(what) {
+    const box = document.getElementById('reportAsk');
+    const held = report.held.splice(0);
+    report.open = false;
+    if (what === 'never') { try { localStorage.setItem(REPORT_KEY, 'never'); } catch (e) {} againLine(); }
+    if (what !== 'send') { if (box) box.style.display = 'none'; return; }
+    if (box) box.textContent = T.sending;
+    const S = await sentry();
+    let sent = false;
+    if (S) {
+      for (const err of held) {
+        const consent = Date.now() + '-' + Math.random().toString(36).slice(2);
+        report.consent.add(consent);
+        S.withScope((scope) => {
+          scope.setTag('kind', 'error-sent-by-visitor');
+          scope.setTag('version', String(version()).slice(0, 190));
+          scope.setExtras({ consent });
+          S.captureException(err);
+        });
+      }
+      sent = await S.flush(5000).catch(() => false);
+      if (sent) report.sent += held.length;
+    }
+    // (unless another error came while it was sent, and is being asked about)
+    if (box && !report.open) {
+      box.textContent = sent ? T.sent : T.fail;
+      setTimeout(() => { if (!report.open) box.style.display = 'none'; }, 4000);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', againLine); else againLine();
+  // for checks
+  window.__report = {
+    keep, answer, againLine, scrub: scrubbed, preview: () => report.held.map(reportOf),
+    state: () => ({ on: on(), held: report.held.length, asked: report.asked.size, open: report.open, sent: report.sent }),
+  };
+})();
+</script>
+<!-- error-reports: end -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nib</title>
 <meta name="claude:search" content="Nib is a drawing toy. You draw anything on a sheet of lined notebook paper, and Nib, a small animated ink-drop character, walks over and reacts to it: he might eat it, wear it as a hat, slip on it or run away. An AI looks at each drawing and writes the short scene Nib acts out. A doodle game, an interactive cartoon, a draw-and-react toy.">

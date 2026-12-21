@@ -42,9 +42,32 @@ Two other editions need no key:
 
 **Voice** makes Nib and his drawings say their lines aloud with the browser's own voice.
 
+## Error reports
+
+On toontalk.github.io only (not on localhost, and never in the Claude or Gemini Canvas
+editions), when the page runs into an error it did not expect, a small notice at the bottom
+left asks whether to send Ken a report through Sentry. Trouble Nib expects is never asked
+about: a helper that is slow, out of reach, busy or refusing a key, an answer with no scene in
+it (Nib guesses instead), Nib's own cancelled moves. Nothing is sent, and Sentry's script is
+not even fetched, unless the visitor presses Send. "See exactly what would be sent" shows the
+report first: the error, where in the code it happened, Nib's name and the page's date, the
+page's address and the browser. It never contains the drawings, what the helper wrote or what
+Nib and the drawings said, keys, or anything else the page keeps in the browser. It asks at
+most once about each kind of error in a visit. "Don't ask again" holds in that browser, and
+an "Ask me again" line at the end of **Nib's helper** undoes it. The code is at the top of
+`index.html`, between its `error-reports` marks; the DSN is `SENTRY_DSN` there. Both builds
+below take it out before anything else.
+
+`node tests/error-reports.mjs` checks it (Node 22 or later, and Chrome or Edge): it runs both
+builds, checks that neither edition holds any of it, and drives the real page in a Chrome
+nobody sees, with a stand-in for Sentry, so no report is ever sent.
+
 ## Files
 
-- `index.html`: the whole toy, one file. It is also the Claude edition.
+- `index.html`: the whole toy, one file. It is the web page.
+- `artifact/index.html` (not kept in git): the Claude edition, written by
+  `node tools/build-artifact.mjs`. It is `index.html` less its error-report code. Publish
+  this file as the artifact's `index.html`, not `index.html` itself.
 - `canvas/nib-canvas.html`: the Gemini Canvas edition, to paste into a Canvas's code view.
   `node tools/build-canvas.mjs` builds it from `index.html` (the pieces it swaps in are in
   `tools/canvas-parts.js`).
@@ -59,6 +82,8 @@ Two other editions need no key:
   several hundred one-step scenes and reports anything that throws or leaves Nib stuck.
 - `tests/pretend-claude.html` and `tests/pretend-canvas.html`: the page inside a stand-in
   for each host, for trying what happens when the helper is refused, slow or talks nonsense.
+- `tests/error-reports.mjs`: the check of the error reports and of the two builds leaving
+  them out (see Error reports above).
 
 Nib was built with Claude (Anthropic's Claude Code) in December 2026.
 

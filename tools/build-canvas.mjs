@@ -15,6 +15,14 @@ for (const part of read("tools/canvas-parts.js").split(/^\/\/#piece /m).slice(1)
   const nl = part.indexOf("\n"); pieces[part.slice(0, nl).trim()] = part.slice(nl + 1).trimEnd() + "\n";
 }
 let html = read("index.html");
+// First, before any other change: the error-report block is for toontalk.github.io only, so it goes, from its begin
+// line to its end line and the newline after it. It must be there exactly once.
+{
+  const block = /^<!-- error-reports: begin[\s\S]*?^<!-- error-reports: end -->\n/gm, n = (html.match(block) || []).length;
+  if (n !== 1) throw new Error("the error-report block: expected it once, found it " + n + " times");
+  html = html.replace(block, "");
+  if (/sentry|error-reports|__reportOn/i.test(html)) throw new Error("part of the error-report block is still in the copy");
+}
 const swap = (what, from, to) => {
   const n = html.split(from).length - 1;
   if (n !== 1) throw new Error(what + ": expected the text once, found it " + n + " times:\n  " + from.slice(0, 120));
