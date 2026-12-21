@@ -21,7 +21,7 @@
   const NAME = 'Nib';                            // its name in the notice
   // Nib has no version constant: the page's date, which GitHub Pages sends as Last-Modified (read when asked)
   const version = () => { const d = new Date(document.lastModified); return isNaN(d) ? '' : 'page of ' + d.toISOString().slice(0, 10); };
-  const SENTRY_DSN = '';                         // Ken's nib project in Sentry (public; it only accepts reports)
+  const SENTRY_DSN = 'https://350287465af7bf5ab288dff85f7cbb68@o61153.ingest.us.sentry.io/4512641584463872';                         // Ken's nib project in Sentry (public; it only accepts reports)
   const SENTRY_SDK = { src: 'https://browser.sentry-cdn.com/10.50.0/bundle.min.js',
                        integrity: 'sha384-9cVKNfUSoIRWDL3QQHe0fgJboGyb51IyiAv8x+KeuylA5GArkSaqyGFFm14hqajd' };
   const REPORT_KEY = 'nib.report';               // "never", once "Don't ask again" is pressed

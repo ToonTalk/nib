@@ -2,7 +2,7 @@
 //   node tests/error-reports.mjs              (add --shot <file.png> to keep a picture of the notice)
 // Needs Node 22 or later and Chrome or Edge. It runs both builds (tools/build-artifact.mjs, tools/build-canvas.mjs),
 // serves this folder on a free port and drives a Chrome nobody sees: its own profile in the system's temp folder
-// (removed after), a DevTools port Chrome picks itself. Nothing can reach Sentry: the DSN is empty, the check fails
+// (removed after), a DevTools port Chrome picks itself. Nothing can reach Sentry: the page is on localhost, the check fails
 // every request to a sentry address, and a report is sent to a stand-in (window.__sentryStub). The helper's answer
 // comes from a stand-in fetch, so no AI is asked and no key is used.
 import { spawn, spawnSync } from 'node:child_process';
@@ -115,7 +115,7 @@ try {
   const state = () => evaluate('window.__report ? __report.state() : null');
   const press = what => evaluate(`(async () => { document.querySelector('#reportAsk button[data-report="${what}"]').click(); await new Promise(r => setTimeout(r, 100)); })()`);
 
-  // 1. Off on localhost (no DSN, and not toontalk.github.io)
+  // 1. Off on localhost (not toontalk.github.io, whatever the DSN)
   await load(`http://localhost:${port}/index.html`, false);
   ok((await state())?.on === false, 'off on localhost: the block is there and off');
   await raise('new TypeError("a check: off here")');
