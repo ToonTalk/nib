@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nib's Canvas copy, with a pretend Gemini</title>
+<style>html, body { height: 100%; margin: 0; } iframe { width: 100%; height: 100%; border: 0; display: block; }</style>
+</head>
+<body>
+<!-- Loads ../canvas/nib-canvas.html in a frame, as Gemini Canvas does, with a stand-in for Canvas's answer to a
+     request to Google with no key. So the "Gemini, through this page" path can be tried on this computer.
+     Add #second (the first model name is refused), #signed-out, #busy, #garbage or #slow to the address to try
+     those. Changing only the # does not reload the page. Nothing here reaches a real model.
+     "Copy Nib's code" shows in Nib's helper under #signed-out. The frame's NibDebug.pageCode must equal the file,
+     character for character, although the stand-in below is added to the page: it sits outside the file's marks. -->
+<script>
+(async () => {
+  const mode = location.hash.slice(1);
+  let html = await (await fetch("../canvas/nib-canvas.html?" + Date.now())).text();
+  const fake = `<script>
+    window.pretend = { mode: ${JSON.stringify(mode)}, calls: [] };
+    (() => {
+      const real = window.fetch.bind(window);
+      const reply = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+      const answer = text => reply(200, { candidates: [{ content: { role: "model", parts: [{ thought: true, text: "(thinking about the drawing)" }, { text }] }, finishReason: "STOP" }] });
+      window.fetch = async (url, opts = {}) => {
+        const u = String(url);
+        if (!u.startsWith("https://generativelanguage.googleapis.com/")) return real(url, opts);
+        const m = window.pretend.mode, model = decodeURIComponent((/models\\/([^:]+):/.exec(u) || [])[1] || ""), body = JSON.parse(opts.body), parts = body.contents[0].parts;
+        const words = parts.filter(p => p.text).map(p => p.text).join("");
+        window.pretend.calls.push({ model, noKey: /\\?key=$/.test(u), keyHeader: !!(opts.headers && (opts.headers["x-goog-api-key"] || opts.headers["X-Goog-Api-Key"])), signal: !!opts.signal,
+          images: parts.filter(p => p.inlineData).length, chars: words.length, thinking: JSON.stringify(body.generationConfig.thinkingConfig || null) });
+        await new Promise(r => setTimeout(r, m === "slow" ? 4000 : 250));
+        const refused = reply(403, { error: { code: 403, message: "Method doesn't allow unregistered callers (callers without established identity).", status: "PERMISSION_DENIED" } });
+        if (m === "signed-out") return refused;
+        if (m === "busy") return reply(429, { error: { code: 429, message: "Resource has been exhausted.", status: "RESOURCE_EXHAUSTED" } });
+        if (m === "second" && model === "gemini-3-flash-preview") return refused;
+        if (/^gemini-(4|3\\.[5-9])/.test(model)) return refused;                      // as real Canvas did in December 2026
+        if (/"ok":true/.test(words)) return answer('{"ok":true}');
+        if (m === "garbage") return answer("I think that is a lovely drawing of a horse.");
+        return answer('Here is the scene:\\n\`\`\`json\\n' + JSON.stringify({ label: "Banana", sure: true, recap: "Nib slipped on the banana",
+          steps: [{ who: "nib", act: "feel", mood: "happy" }, { who: "nib", act: "say", text: "A banana! Lunch!" }, { who: "nib", act: "run", to: "it" }, { who: "nib", act: "slip" },
+                  { who: "it", act: "say", text: "Ha." }, { who: "nib", act: "teleport" }, { actor: "nib", action: "run away" }, { who: "nib", act: "say", text: "I meant to do that." }] }) + '\\n\`\`\`');
+      };
+    })();
+  <\/script>`;
+  html = html.replace("<head>", "<head>" + fake);
+  const f = document.createElement("iframe");
+  f.srcdoc = html;
+  document.body.append(f);
+})();
+</script>
+</body>
+</html>

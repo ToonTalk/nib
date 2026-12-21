@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nib, with a pretend Claude</title>
+<style>html, body { height: 100%; margin: 0; } iframe { width: 100%; height: 100%; border: 0; display: block; }</style>
+</head>
+<body>
+<!-- Loads ../index.html with a stand-in for claude.ai's window.claude, so the "Claude, through this page"
+     path can be tried on this computer. Add #not_granted, #rate_limited, #garbage, #slow or #no-images
+     to the address to try a failure, or #public for a public link, where Claude is not offered at all.
+     Nothing here reaches a real model. -->
+<script>
+(async () => {
+  const mode = location.hash.slice(1);
+  let html = await (await fetch("../index.html?" + Date.now())).text();
+  const fake = `<script>
+    window.pretend = { mode: ${JSON.stringify(mode)}, calls: [] };
+    window.claude = { use: async name => {
+      if (name !== "sample" || window.pretend.mode === "public") return null;
+      const sample = async (input, opts = {}) => {
+        const m = window.pretend.mode;
+        window.pretend.calls.push({ chars: String(input).length, images: (opts.images || []).length, tier: opts.modelTier, cache: opts.cache });
+        await new Promise(r => setTimeout(r, m === "slow" ? 4000 : 300));
+        if (m === "not_granted" || m === "rate_limited" || m === "session_expired") throw { code: m, message: m };
+        if (/"ok":true/.test(String(input))) return { text: '{"ok":true}', truncated: false };
+        if (m === "garbage") return { text: "I think that is a lovely drawing of a horse.", truncated: false };
+        return { truncated: false, text: 'Here is the scene:\\n\`\`\`json\\n' + JSON.stringify({ label: "Banana", sure: true, recap: "Nib slipped on the banana",
+          steps: [{ who: "nib", act: "feel", mood: "happy" }, { who: "nib", act: "say", text: "A banana! Lunch!" }, { who: "nib", act: "run", to: "it" }, { who: "nib", act: "slip" },
+                  { who: "it", act: "say", text: "Ha." }, { who: "nib", act: "teleport" }, { actor: "nib", action: "run away" }, { who: "nib", act: "say", text: "I meant to do that." }] }) + '\\n\`\`\`' };
+      };
+      sample.limits = async () => ({ images: m() !== "no-images" });
+      const m = () => window.pretend.mode;
+      return sample;
+    } };
+  <\/script>`;
+  html = html.replace("<head>", "<head>" + fake);
+  const f = document.createElement("iframe");
+  f.srcdoc = html;
+  document.body.append(f);
+})();
+</script>
+</body>
+</html>
