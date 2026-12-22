@@ -36,7 +36,7 @@ Two other editions need no key:
 - **In Claude:** https://claude.ai/artifact/DvpGadH63yoqdjUCrYSvCb. Claude helps on the
   account of whoever is using the page. If you open it from that link, sign in to Claude
   and press **Duplicate** at the top right for a copy of your own, where Claude helps.
-- **In Gemini Canvas:** https://share.gemini.google/nz0e2KyHK3EU. Gemini helps anyone signed
+- **In Gemini Canvas:** https://share.gemini.google/mkuLRa8agskw. Gemini helps anyone signed
   in to Google, in Chrome. If Gemini refuses the shared page for your account, the page
   shows how to make a copy of your own.
 
