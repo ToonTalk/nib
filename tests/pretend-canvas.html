@@ -10,8 +10,8 @@
      request to Google with no key. So the "Gemini, through this page" path can be tried on this computer.
      Add #second (the first model name is refused), #signed-out, #busy, #garbage or #slow to the address to try
      those. Changing only the # does not reload the page. Nothing here reaches a real model.
-     "Copy Nib's code" shows in Nib's helper under #signed-out. The frame's NibDebug.pageCode must equal the file,
-     character for character, although the stand-in below is added to the page: it sits outside the file's marks. -->
+     "Copy Nib's code" shows in Nib's helper under #signed-out. The frame's NibDebug.copyText is what it copies: a
+     request and then tools/canvas-short.html. -->
 <script>
 (async () => {
   const mode = location.hash.slice(1);

@@ -68,9 +68,11 @@ nobody sees, with a stand-in for Sentry, so no report is ever sent.
 - `artifact/index.html` (not kept in git): the Claude edition, written by
   `node tools/build-artifact.mjs`. It is `index.html` less its error-report code. Publish
   this file as the artifact's `index.html`, not `index.html` itself.
-- `canvas/nib-canvas.html`: the Gemini Canvas edition, to paste into a Canvas's code view.
-  `node tools/build-canvas.mjs` builds it from `index.html` (the pieces it swaps in are in
-  `tools/canvas-parts.js`).
+- `canvas/nib-canvas.html`: the Gemini Canvas edition. `node tools/build-canvas.mjs` builds it
+  from `index.html` (the pieces it swaps in are in `tools/canvas-parts.js`).
+- `tools/canvas-short.html`: the page to paste into Gemini to make a Canvas. It fetches
+  `canvas/nib-canvas.html` from the website, so it is short enough for the message box on a
+  phone, and a Canvas made from it always shows the newest Nib. "Copy Nib's code" copies it.
 - `demo.html`: the film's page. The film (`demo.mp4`), its captions (`demo.vtt`) and its still
   picture (`demo-poster.jpg`) are made by `node tools/make-demo-video.mjs`, which films the
   real page in a Chrome nobody sees. Its first lines say what in the film is real and what is

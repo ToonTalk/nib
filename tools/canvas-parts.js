@@ -10,10 +10,11 @@
           <p><b>A copy of your own, where Gemini helps</b></p>
           <ol>
             <li>Press <b>Copy Nib's code</b>.</li>
-            <li>Open <a href="https://gemini.google.com/app" target="_blank" rel="noopener">gemini.google.com</a> and choose <b>Canvas</b>. It is in the + menu by the message box, under More tools.</li>
+            <li>Open <a href="https://gemini.google.com/app" target="_blank" rel="noopener">gemini.google.com</a>.</li>
             <li>Paste into the message box and send.</li>
           </ol>
-          <p>Gemini takes a couple of minutes to build your copy. In it Gemini helps Nib on your own Google account, with no key and no bill.</p>
+          <p>Your copy is a short page that fetches Nib from toontalk.github.io. In it Gemini helps Nib on your own Google account, with no key and no bill.</p>
+          <p>If Gemini only talks about the code, choose <b>Canvas</b> (in the + menu by the message box, under More tools) and send it again.</p>
           <button type="button" class="ink" id="canvasCopyBtn">Copy Nib's code</button>
           <p id="canvasCopied" role="status"></p>
           <textarea id="canvasCode" readonly="" spellcheck="false" aria-label="Nib's code, to copy"></textarea>
@@ -30,33 +31,6 @@
 #canvasCopy button { align-self: flex-start; }
 #canvasCopied:empty { display: none; }
 #canvasCode { display: none; width: 100%; height: 96px; resize: vertical; font: 12px/1.3 ui-monospace, Consolas, monospace; color: var(--ink); background: #fff; border: 2px solid var(--ink-soft); border-radius: 8px; padding: 6px 8px; }
-
-//#piece code
-// ── Gemini Canvas copy: this page's own code, read before anything on the page changes, for "Copy Nib's code" ──
-// Only what lies between this file's own marks is kept, so nothing that a host page adds around them is copied too.
-// The tags are put together from pieces so that this script never holds one whole: a host that looks for a tag
-// to add its own parts beside must find the real one.
-const PAGE_CODE = (() => {
-  try {
-    const tag = t => "<" + t + ">", mark = t => tag("!--" + t + "--");
-    const codeOf = n => { const box = document.createElement("div"); box.append(n.cloneNode(true)); return box.innerHTML; };
-    const part = (parent, last) => {
-      let out = "", on = false, ended = false;
-      for (const n of parent.childNodes) {
-        if (n.nodeType === 8 && n.nodeValue === "nib:code") { on = true; continue; }
-        if (n.nodeType === 8 && n.nodeValue === "/nib:code") { ended = true; break; }
-        if (on) out += codeOf(n);
-        if (on && n === last) { ended = true; break; }
-      }
-      if (!on || !ended) throw new Error("this file's marks were not found");
-      return out;
-    };
-    const me = document.currentScript;
-    if (!me || me.parentNode !== document.body) throw new Error("not run as the page's own script");
-    return [tag("!DOCTYPE html"), tag('html lang="en"'), tag("head"), mark("nib:code") + part(document.head) + mark("/nib:code"), tag("/head"),
-      tag("body"), mark("nib:code") + part(document.body, me), tag("/body"), tag("/html"), ""].join("\n");
-  } catch (e) { return ""; }
-})();
 
 //#piece call
 // ── Gemini Canvas copy: Gemini with no key ── Inside Gemini Canvas, a request to Google's API address with an empty
@@ -105,7 +79,7 @@ async function askCanvas(prompt, pic, quick) {
   const e = last && last.json && (last.json.error || last.json), detail = cleanText(e && (e.message || e.status) || (last && last.text), 100).replace(/\.$/, "");
   const said = last ? " (" + last.status + (detail ? ": " + detail : "") + ")" : "";
   if (!refused) throw fail("http", "Gemini would not take that request" + said + ", so Nib guessed.");
-  const way = PAGE_CODE ? " Nib's helper shows how to make a copy of your own, where Gemini does help." : " A grown-up can add a key in Nib's helper.";
+  const way = " Nib's helper shows how to make a copy of your own, where Gemini does help.";
   CANVAS.off = !inCanvas()
     ? "Gemini did not take a request with no key" + said + ". That works only when Nib is opened inside Gemini Canvas. Here Nib guesses from shapes." + way
     : IN_EDGE
@@ -118,7 +92,7 @@ async function askCanvas(prompt, pic, quick) {
 }
 // The way round a refusal is a copy of Nib in the person's own Gemini Canvas. It is not offered in Edge, where a copy is refused too.
 const IN_EDGE = /Edg\//.test(navigator.userAgent);
-const canvasCopyOffer = () => !!(CANVAS.off && PAGE_CODE && !IN_EDGE);
+const canvasCopyOffer = () => !!(CANVAS.off && !IN_EDGE);
 // A first, tiny question with no picture: it finds the model name that answers here, and says so at once when none does.
 let canvasProbing = null;
 function canvasProbe() {
@@ -144,10 +118,10 @@ function canvasShow() {
   $("canvasCopy").classList.toggle("show", canvasCopyOffer());
 }
 $("canvasRetry").onclick = () => { fire(canvasProbe()); };
-// "Copy Nib's code": what lands on the clipboard is one message for Gemini, a request and then this page's code.
-// In December 2026 Gemini, asked for a copy of the app at a shared link, said it could not open the link, but it
-// built a working copy from the code pasted after a request worded like this one.
-const COPY_LEAD = "Put this code into a new Canvas exactly as it is, with nothing changed:\n\n";
+// "Copy Nib's code": what lands on the clipboard is one message for Gemini, a request and then the short page in
+// tools/canvas-short.html, which fetches this whole page from the site. The whole page itself is far too long: on
+// 22 December 2026 Gemini's message box on a phone kept only the first 20,000 characters of what was pasted.
+const COPY_TEXT = "Put this code into a new Canvas exactly as it is, with nothing changed:\n\n" + /*SHORT PAGE*/"";
 // Copying must happen during the press itself. Inside a frame the old command is the one sure to be allowed, so it goes first.
 function copyNow(text) {
   const ta = document.createElement("textarea");
@@ -159,9 +133,9 @@ function copyNow(text) {
   return ok;
 }
 $("canvasCopyBtn").onclick = () => {
-  const text = COPY_LEAD + PAGE_CODE, said = $("canvasCopied"), box = $("canvasCode");
+  const text = COPY_TEXT, said = $("canvasCopied"), box = $("canvasCode");
   const done = ok => {
-    said.textContent = ok ? "Copied. Now open Gemini, choose Canvas, paste and send." : "This browser would not let Nib copy. The code is in the box below: copy all of it yourself, then paste it into Gemini.";
+    said.textContent = ok ? "Copied. Now open Gemini, paste and send." : "This browser would not let Nib copy. The code is in the box below: copy all of it yourself, then paste it into Gemini.";
     box.style.display = ok ? "none" : "block";
     if (ok) $("canvasCopyBtn").focus(); else { box.value = text; box.focus(); box.select(); }
   };

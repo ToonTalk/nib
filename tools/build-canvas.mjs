@@ -1,5 +1,6 @@
 // Builds the Gemini Canvas copy from index.html:  node tools/build-canvas.mjs
-// Writes canvas/nib-canvas.html: ONE file, to paste into a Gemini Canvas. It is the same toy with one more helper,
+// Writes canvas/nib-canvas.html: ONE file, the page that a Gemini Canvas shows. A Canvas is made from the short page
+// in tools/canvas-short.html, which fetches this one from the site. It is the same toy with one more helper,
 // "Gemini, through this page", which needs no key: inside Gemini Canvas a request to Google's API address with an
 // empty key is answered by Gemini on the viewer's own Google account. Inside Canvas that helper is the one in use
 // until the person chooses another. The parts that only matter on claude.ai are taken out.
@@ -40,15 +41,7 @@ swap("header row", '<claude-header class="tools">', '<span class="tools">');
 swap("header row end", "</claude-header>", "</span>");
 before("helper choice", '      <label class="choice here"><input type="radio" name="helper" id="helper-here"', pieces.choice);
 
-// The page's own code, for "Copy Nib's code": marks around what is this file's own, and two tags written the way a
-// browser writes them back, so that the code the button copies is this file, character for character.
-after("code mark, head", "<head>\n", "<!--nib:code-->\n");
-before("code mark, head end", "</head>\n", "<!--/nib:code-->\n");
-after("code mark, body", "<body>\n", "<!--nib:code-->\n");
-swap("fonts link as a browser writes it", "&family=Patrick+Hand&display=swap", "&amp;family=Patrick+Hand&amp;display=swap");
-swap("preconnect link as a browser writes it", '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>', '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">');
 before("copy block's look", "</style>\n", pieces.css);
-after("the page's own code", '(() => {\n"use strict";\n', pieces.code);
 
 // The helper: Gemini with no key.
 swap("helper names", 'const HELPER_NAMES = { here: "Claude",', 'const HELPER_NAMES = { canvas: "Gemini", here: "Claude",');
@@ -61,6 +54,10 @@ before("status when Gemini is off", '  else if (settings.helper === "none") s = 
   '  else if (CANVAS.off && (settings.helper === "canvas" || (settings.helper === "auto" && inCanvas()))) s = "Gemini cannot help here, so Nib guesses from the shape alone. " + (canvasCopyOffer() ? "Nib\'s helper says why, and how to make a copy where Gemini does help." : "Open Nib\'s helper to see why.");\n');
 before("panel note", '  $("hereNote").textContent = IN_CLAUDE && (hereOff', "  canvasShow();\n");
 before("ui piece", 'const PROVIDERS = ["anthropic", "gemini", "openai"];\n', pieces.ui);
+// The short page goes inside "Copy Nib's code". No "<" is written as it is, so that this script never holds a whole tag:
+// a host that looks for a tag to add its own parts beside must find the real one.
+const short = read("tools/canvas-short.html");
+swap("the short page", '/*SHORT PAGE*/""', JSON.stringify(short).replace(/</g, "\\u003c"));
 swap("panel: who is chosen", ': settings.helper !== "auto" && settings.helper !== "here" ? settings.helper : PROVIDERS.find(p => keys[p]) || "none";',
   ': settings.helper !== "auto" && settings.helper !== "here" ? settings.helper : inCanvas() ? "canvas" : PROVIDERS.find(p => keys[p]) || "none";');
 swap("panel: choices", 'for (const v of ["here", "none", ...PROVIDERS]) {', 'for (const v of ["canvas", "here", "none", ...PROVIDERS]) {');
@@ -69,22 +66,22 @@ swap("panel: parts", 'for (const v of ["here", ...PROVIDERS]) $("sub-" + v).clas
 
 // The start: ask Gemini one tiny question, so the model name that answers here is known before the first drawing.
 swap("first question", "  mainLoop();\n}\nconst hot = window.claude && window.claude.hot;", '  mainLoop();\n  if (helperNow() === "canvas") fire(canvasProbe());\n}\nconst hot = window.claude && window.claude.hot;');
-swap("test hooks", "  normalizePlan, guessLocally, buildPrompt, stepWords,\n", "  normalizePlan, guessLocally, buildPrompt, stepWords, CANVAS, CANVAS_MODELS, canvasProbe, inCanvas, helperNow,\n  pageCode: PAGE_CODE, copyLead: COPY_LEAD, canvasCopyOffer,\n");
+swap("test hooks", "  normalizePlan, guessLocally, buildPrompt, stepWords,\n", "  normalizePlan, guessLocally, buildPrompt, stepWords, CANVAS, CANVAS_MODELS, canvasProbe, inCanvas, helperNow,\n  copyText: COPY_TEXT, canvasCopyOffer,\n");
 
 // Every script must still parse.
 for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
 for (const id of ["helper-canvas", "sub-canvas", "canvasNote", "canvasRetry", "canvasCopy", "canvasCopyBtn", "canvasCopied", "canvasCode"]) if (html.split('id="' + id + '"').length !== 2) throw new Error("the copy should have one " + id);
 if (/claude-header|claude:search/.test(html)) throw new Error("a claude.ai-only part is still in the copy");
-// "Copy Nib's code" reads the page back between its marks, and a host may add its own parts beside a tag, so each
-// of these must be in the file once (twice for the opening mark: head and body) and never inside the script.
-for (const [text, times] of [["<!--nib:code-->", 2], ["<!--/nib:code-->", 1], ["<head>", 1], ["</head>", 1], ["<body>", 1], ["</body>", 1], ["</html>", 1], ["<script>", 1], ["<!--", 4]])
+// A host may add its own parts beside a tag, so each of these must be in the file once and never inside the script.
+for (const [text, times] of [["<head>", 1], ["</head>", 1], ["<body>", 1], ["</body>", 1], ["</html>", 1], ["<script>", 1]])
   if (html.split(text).length - 1 !== times) throw new Error("expected " + text + " " + times + " time(s), found " + (html.split(text).length - 1));
-// The copy is made by pasting this file into Gemini's message box, which reads some line starts as formatting: on
-// 20 December 2026 it turned "* {" into a bullet and the copy lost that line. No line may start like a list item,
-// a heading, a quote, a code fence or a rule.
+// The short page is pasted into Gemini's message box, which on a phone keeps only the first 20,000 characters, and
+// which reads some line starts as formatting: on 20 December 2026 it turned "* {" into a bullet and the copy lost that
+// line. No line may start like a list item, a heading, a quote, a code fence or a rule.
+if (short.length > 10000) throw new Error("tools/canvas-short.html is too long for a phone's message box: " + short.length + " characters");
 const risky = [/^ {0,3}([*+-]|\d{1,9}[.)])( |$)/, /^ {0,3}#{1,6}( |$)/, /^ {0,3}>/, /^ {0,3}(```|~~~)/, /^ {0,3}([-*_=] *){3,}$/];
-const bad = html.split("\n").map((line, i) => [i + 1, line]).filter(([, line]) => risky.some(re => re.test(line)));
-if (bad.length) throw new Error("a chat box would read these lines as formatting when the file is pasted:\n" + bad.map(([n, line]) => "  " + n + ": " + line.slice(0, 100)).join("\n"));
+const bad = short.split("\n").map((line, i) => [i + 1, line]).filter(([, line]) => risky.some(re => re.test(line)));
+if (bad.length) throw new Error("a chat box would read these lines as formatting when the short page is pasted:\n" + bad.map(([n, line]) => "  " + n + ": " + line.slice(0, 100)).join("\n"));
 const out = path.join(root, "canvas"); fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, "nib-canvas.html"), html);
 console.log("canvas/nib-canvas.html written: " + (html.length / 1024).toFixed(0) + " KB, " + html.length + " characters");

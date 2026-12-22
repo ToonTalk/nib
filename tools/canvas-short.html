@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nib</title>
+</head>
+<body>
+<p id="note">Fetching Nib from toontalk.github.io/nib …</p>
+<script>
+// Nib's code is too long for a phone's message box, so this small page fetches it and puts it here.
+fetch("https://toontalk.github.io/nib/canvas/nib-canvas.html")
+  .then(answer => { if (!answer.ok) throw new Error("the site answered " + answer.status); return answer.text(); })
+  .then(code => {
+    const nib = new DOMParser().parseFromString(code, "text/html");
+    document.head.append(...nib.head.childNodes);
+    document.body.replaceChildren(...nib.body.childNodes);
+    for (const old of document.body.querySelectorAll("script")) {
+      const script = document.createElement("script");
+      script.textContent = old.textContent;
+      old.replaceWith(script);
+    }
+  })
+  .catch(error => { document.body.textContent = "Nib could not be fetched: " + error.message; });
+</script>
+</body>
+</html>
