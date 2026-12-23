@@ -243,7 +243,7 @@ const page = { shake: 0, flash: 0, night: 0 };
 const stage = () => ({ l: marginX + S * 0.75, r: W - S * 0.75 });
 
 function resize() {
-  const r = $("app").getBoundingClientRect();
+  const r = $("app").getBoundingClientRect(), was = W;
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = Math.max(240, Math.round(r.width)); H = Math.max(240, Math.round(r.height));
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
@@ -257,6 +257,15 @@ function resize() {
   const st = stage();
   if (!nib.on && !nib.hang) nib.x = clamp(nib.x, -S * 2, W + S * 2);
   for (const t of things) if (!t.attach) t.x = clamp(t.x, st.l - S, st.r + S);
+  if (W >= was) return;
+  // The page got narrower (a phone turned, or a full-screen view): bring in what would now stand off its right edge.
+  nib.keepIn = true;
+  for (const t of things) if (!t.attach) t.x = Math.min(t.x, Math.max((st.l + st.r) / 2, W - hw(t) - S * 0.2));
+}
+// Until the scene he is in ends, a walk begun on the wider page stops at the new edge.
+function keepNibIn() {
+  const r = stage().r;
+  if (nib.keepIn && !nib.on && !nib.hang && nib.x > r) { nib.x = r; nib.moving = 0; }
 }
 function paintPaper() {
   paperCv.width = cv.width; paperCv.height = cv.height;
@@ -1265,9 +1274,7 @@ const NIB = {
     setMood("scared"); mark("!", nib.x, headY() - S * 0.3, RED);
     await getOff(); await hop(S * 0.5, 0.25);
     const dir = sgn(nib.x - (t ? t.x : W / 2) || -1), st_ = stage();
-    let goal = dir > 0 ? st_.r : st_.l;
-    if (Math.abs(goal - nib.x) < S * 1.5) goal = dir > 0 ? W + S * 0.2 : marginX - S * 0.2;
-    await walkTo(goal, true);
+    await walkTo(dir > 0 ? st_.r : st_.l, true);     // as far as the edge, never past it: half of him gone looks like a mistake
     nib.face = -dir; nib.look = t || "you";
     await NIB.shiver();
   },
@@ -1357,8 +1364,11 @@ const THING = {
   async flip(t) { const sy0 = t.sy, y0 = t.y; sfx.whoosh(); await anim(0.4, e => { t.sy = lerp(sy0, -sy0, e); t.y = y0 - Math.sin(e * Math.PI) * S * 0.6; }); t.y = y0; },
   async tip(t) {
     detach(t); if (!grounded(t)) await thingFall(t);
-    const dir = sgn(t.x - nib.x || 1), w = hw(t), h = hh(t), r0 = t.rot, px = t.x + dir * w;
-    await anim(0.5, e => { const a = dir * e * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); t.rot = r0 + a; t.x = px + (-dir * w) * c - (-h) * s; t.y = (-dir * w) * s + (-h) * c; }, ease.in);
+    const w = hw(t), h = hh(t), r0 = t.rot, st = stage(), end = d => t.x + d * (w + h), fits = d => end(d) >= st.l && end(d) <= st.r;
+    let dir = sgn(t.x - nib.x || 1);
+    if (nib.on === t && !fits(dir) && fits(-dir)) dir = -dir;                       // with him on top it falls the way that keeps him on the page
+    const px = t.x + dir * w, slide = clamp(end(dir), st.l, st.r) - end(dir);       // a tall one slides back in as it falls
+    await anim(0.5, e => { const a = dir * e * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); t.rot = r0 + a; t.x = px + (-dir * w) * c - (-h) * s + slide * e; t.y = (-dir * w) * s + (-h) * c; }, ease.in);
     t.y = restY(t);
     await impact(t);
   },
@@ -1899,12 +1909,14 @@ function resetLoose() {
 }
 async function settle() {
   const n = nib;
+  n.keepIn = false;
   n.moving = 0; n.pose = "idle"; n.mouth = null; n.behind = false; n.hopY = 0; n.droop = 0; n.reachAt = null;
   n.legs = n.on && n.sitting ? "sit" : n.falling ? "dangle" : "stand";
   if (n.carry) await dropThing(n.carry);
   if (Math.abs(n.rot) > 0.01 || Math.abs(n.twirl) > 0.01 || n.sx !== 1 || n.sy !== 1 || n.alpha < 1) await tween(n, { rot: 0, twirl: 0, sx: 1, sy: 1, alpha: 1 }, 0.2);
   if (!n.on && !n.hang) { if (n.y > 0) n.y = 0; await untilDown(); }
   const st = stage();
+  if ((n.on || n.hang) && (n.x < st.l - S * 0.6 || n.x > st.r + S * 0.2)) await getOff();      // whatever holds him has gone over the edge
   if (!n.on && !n.hang && (n.x < st.l - 1 || n.x > st.r + 1)) await walkTo(clamp(n.x, st.l, st.r));
   if (n.size !== 1 && T - n.sizeAt > 16) { sfx.pop(); await tween(n, { size: 1 }, 0.4, ease.back); }
   for (const t of things.slice()) if (!t.attach && (t.x < -hw(t) - S || t.x > W + hw(t) + S)) removeThing(t);
@@ -2092,7 +2104,7 @@ function draw() {
 let lastTs = 0;
 function tick(dt) {
   T += dt;
-  stepClock();
+  stepClock(); keepNibIn();
   if (!penDown && draft.strokes.length && T - draft.lastUp > COMMIT_AFTER) commitDraft();
   updateNib(dt); updateFx(dt); updateParts(dt);
   page.shake = Math.max(0, page.shake - dt * 2.2); page.flash = Math.max(0, page.flash - dt * 3);

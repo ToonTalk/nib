@@ -28,7 +28,12 @@
     D.after = null;
     D.draw(shapes[shape]());
     let n = 0;
-    do { await D.run(0.5); n++; } while (!D.after && n < 90);
+    // half his width: past this he is partly off the page. Fine while he walks or rides, or when he
+    // rode right out of sight and has yet to walk back; wrong when he just stands there
+    const edge = Math.max(30, Math.min(60, window.innerHeight * 0.088, window.innerWidth * 0.115)) * 0.5;
+    const isOff = o => o.x < edge || o.x > window.innerWidth - edge, isPart = o => isOff(o) && o.x > -edge && o.x < window.innerWidth + edge;
+    let off = 0, offMost = 0;
+    do { await D.run(0.5); n++; off = isPart(D.nib) && !D.nib.moving && !D.nib.on && !D.nib.hang ? off + 1 : 0; offMost = Math.max(offMost, off); } while (!D.after && n < 90);
     const nib = D.after || D.nib, bad = [];     // D.after is Nib as he stood the moment the scene ended
     if (!D.after) bad.push("still busy after 45 s");
     if (!finite(nib) || !Number.isFinite(nib.size) || !Number.isFinite(nib.twirl)) bad.push("Nib has a broken number");
@@ -40,7 +45,8 @@
     if (Math.abs(nib.rot) > 0.01 || Math.abs(nib.twirl) > 0.01) bad.push("tilted " + nib.rot.toFixed(2) + "," + nib.twirl.toFixed(2));
     if (nib.alpha < 0.99) bad.push("alpha=" + nib.alpha);
     if (!nib.on && !nib.hang && Math.abs(nib.y) > 1) bad.push("y=" + Math.round(nib.y));
-    if (nib.x < 0 || nib.x > window.innerWidth) bad.push("off the page at x=" + Math.round(nib.x));
+    if (isOff(nib)) bad.push("off the page at x=" + Math.round(nib.x));
+    if (offMost > 1) bad.push("stood partly off the page for " + offMost / 2 + " s");
     if (nib.mouth) bad.push("mouth=" + nib.mouth);
     if (nib.behind) bad.push("still behind");
     if (nib.droop) bad.push("droop");
@@ -81,6 +87,7 @@
   add("stand then it pops", [N("stand"), I("pop")]);
   add("stand then it sinks", [N("stand"), I("sink")]);
   add("climb then it tips", [N("climb"), I("tip")], "big");
+  for (const to of ["left", "right"]) add("scared at the " + to + " edge", [N("walk", { to }), N("flee"), N("say", { text: "I shall stay right here, thank you." })]);
   add("lift then walk then throw", [N("lift", { then: "holds" }), N("walk", { to: "left" }), N("throw", { to: "up" })]);
   add("hold then eat", [N("hold"), N("eat", { then: "yum" })]);
   add("wear then eat", [N("wear"), N("eat", { then: "yum" })]);
