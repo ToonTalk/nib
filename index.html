@@ -362,9 +362,11 @@ a.ink { display: inline-block; text-decoration: none; }
 button.ink[aria-pressed="false"] { color: var(--ink-soft); border-style: dashed; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 
-#hint { position: absolute; left: 0; right: 0; bottom: 38px; margin: 0; padding: 0 16px; text-align: center; font: 400 22px/1.2 var(--font-hand); color: var(--ink-soft); pointer-events: none; transition: opacity .6s; }
+/* The invitation stands on top of the small line about the helper, however many lines that takes on a phone. */
+#foot { position: absolute; left: 16px; right: 16px; bottom: 8px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+#hint { margin: 0; text-align: center; font: 400 22px/1.2 var(--font-hand); color: var(--ink-soft); transition: opacity .6s; }
 #hint.gone { opacity: 0; }
-#status { position: absolute; left: 16px; right: 16px; bottom: 8px; margin: 0; font-size: 13px; color: var(--ink-soft); pointer-events: none; }
+#status { margin: 0; font-size: 13px; color: var(--ink-soft); }
 #banner { position: absolute; top: calc(var(--bar-h, 56px) + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 32px)); display: none; gap: 10px; align-items: flex-start; background: var(--paper-light); border: 2px solid var(--red); border-radius: 12px; padding: 8px 8px 8px 14px; font-size: 14px; box-shadow: 0 3px 0 rgba(35, 42, 110, .12); }
 #banner.show { display: flex; }
 #banner button, .panel .x { font: 400 22px/1 var(--font-hand); color: var(--ink); background: none; border: 0; padding: 2px 8px; cursor: pointer; border-radius: 8px; }
@@ -426,12 +428,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; backgroun
   </div>
 
   <div id="banner" role="status"><span id="bannerText"></span><button type="button" id="bannerClose" aria-label="Dismiss this message">×</button></div>
-  <p id="hint">Draw anything on the page. Nib will come and have a look.</p>
   <div id="ask" role="group" aria-labelledby="askText">
     <p id="askText"><b>Nib cannot see what you draw.</b> Claude can look at each drawing and tell him what it is.</p>
     <span class="tools"><button type="button" class="ink" id="askYes">Let Claude help</button><button type="button" class="ink" id="askNo">Not now</button></span>
   </div>
-  <p id="status"></p>
+  <div id="foot">
+    <p id="hint">Draw anything on the page. Nib will come and have a look.</p>
+    <p id="status"></p>
+  </div>
 
   <section class="panel" id="peekPanel" aria-labelledby="peekTitle">
     <button type="button" class="x" id="peekClose" aria-label="Close">×</button>
